@@ -39,3 +39,7 @@ dev-dist/
 
 # Test coverage
 coverage/
+
+# SQLite local database
+server/data/*.db
+server/data/*.db-*

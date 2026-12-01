@@ -4,7 +4,7 @@ import {
   INITIAL_NOTIFICATIONS,
 } from '../data/seedData';
 import { offlineDb } from '../lib/offlineDb';
-import { isDemoMode, supabase } from '../lib/supabase';
+import { isDemoMode, restApiBaseUrl, supabase, useRestApi } from '../lib/supabase';
 import type {
   AreaStats,
   CategoryStats,
@@ -1421,7 +1421,297 @@ class SupabaseDataService implements IDataService {
   }
 }
 
+const API_TOKEN_KEY = 'swachtta_api_jwt_token';
+
+class ApiDataService implements IDataService {
+  private getToken(): string | null {
+    return localStorage.getItem(API_TOKEN_KEY);
+  }
+
+  private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
+    const token = this.getToken();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...(options.headers as Record<string, string> | undefined),
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const res = await fetch(`${restApiBaseUrl}${path}`, {
+      ...options,
+      headers,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Request failed (${res.status})`);
+    }
+    return data as T;
+  }
+
+  async getCurrentProfile(): Promise<Profile | null> {
+    if (!this.getToken()) return null;
+    try {
+      const data = await this.request<{ profile: Profile }>('/auth/me');
+      return data.profile;
+    } catch {
+      localStorage.removeItem(API_TOKEN_KEY);
+      return null;
+    }
+  }
+
+  async login(email: string, password: string): Promise<Profile> {
+    const data = await this.request<{ token: string; profile: Profile }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+    localStorage.setItem(API_TOKEN_KEY, data.token);
+    return data.profile;
+  }
+
+  async loginDemoRole(role: Profile['role']): Promise<Profile> {
+    const data = await this.request<{ token: string; profile: Profile }>('/auth/demo-login', {
+      method: 'POST',
+      body: JSON.stringify({ role }),
+    });
+    localStorage.setItem(API_TOKEN_KEY, data.token);
+    return data.profile;
+  }
+
+  async registerCitizen(
+    name: string,
+    email: string,
+    password: string,
+    phone?: string
+  ): Promise<Profile> {
+    const data = await this.request<{ token: string; profile: Profile }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ name, email, password, phone }),
+    });
+    localStorage.setItem(API_TOKEN_KEY, data.token);
+    return data.profile;
+  }
+
+  async logout(): Promise<void> {
+    localStorage.removeItem(API_TOKEN_KEY);
+  }
+
+  async getFieldOfficers(): Promise<Profile[]> {
+    const data = await this.request<{ officers: Profile[] }>('/auth/field-officers');
+    return data.officers;
+  }
+
+  async listComplaints(_viewer: Profile | null): Promise<Complaint[]> {
+    const data = await this.request<{ complaints: Complaint[] }>('/complaints');
+    return data.complaints;
+  }
+
+  async getComplaintByIdOrCode(idOrCode: string, _viewer: Profile | null): Promise<Complaint | null> {
+    try {
+      const data = await this.request<{ complaint: Complaint }>(
+        `/complaints/${encodeURIComponent(idOrCode)}`
+      );
+      return data.complaint;
+    } catch {
+      return null;
+    }
+  }
+
+  async submitComplaint(input: SubmitComplaintInput, _citizen: Profile): Promise<Complaint> {
+    const data = await this.request<{ complaint: Complaint }>('/complaints', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    return data.complaint;
+  }
+
+  async approveComplaint(complaintId: string, _officer: Profile): Promise<Complaint> {
+    const data = await this.request<{ complaint: Complaint }>(
+      `/complaints/${complaintId}/approve`,
+      { method: 'POST' }
+    );
+    return data.complaint;
+  }
+
+  async rejectComplaint(
+    complaintId: string,
+    reason: string,
+    _officer: Profile
+  ): Promise<Complaint> {
+    const data = await this.request<{ complaint: Complaint }>(
+      `/complaints/${complaintId}/reject`,
+      { method: 'POST', body: JSON.stringify({ reason }) }
+    );
+    return data.complaint;
+  }
+
+  async assignComplaint(input: AssignComplaintInput, _officer: Profile): Promise<Complaint> {
+    const data = await this.request<{ complaint: Complaint }>(
+      `/complaints/${input.complaintId}/assign`,
+      { method: 'POST', body: JSON.stringify(input) }
+    );
+    return data.complaint;
+  }
+
+  async runOverdueEscalation(): Promise<{ checked: number; escalated: number }> {
+    return this.request<{ checked: number; escalated: number }>('/escalations/run', {
+      method: 'POST',
+    });
+  }
+
+  async updateTaskStatus(
+    complaintId: string,
+    status: 'IN_PROGRESS' | 'AWAITING_VERIFICATION',
+    note: string,
+    _fieldOfficer: Profile
+  ): Promise<Complaint> {
+    const data = await this.request<{ complaint: Complaint }>(
+      `/complaints/${complaintId}/status`,
+      { method: 'POST', body: JSON.stringify({ status, note }) }
+    );
+    return data.complaint;
+  }
+
+  async uploadComplaintPhoto(
+    complaintId: string,
+    url: string,
+    type: ImageType,
+    _uploader: Profile
+  ): Promise<Complaint> {
+    const data = await this.request<{ complaint: Complaint }>(
+      `/complaints/${complaintId}/photos`,
+      { method: 'POST', body: JSON.stringify({ url, type }) }
+    );
+    return data.complaint;
+  }
+
+  async submitForVerification(
+    input: ResolveComplaintInput,
+    _fieldOfficer: Profile
+  ): Promise<Complaint> {
+    const data = await this.request<{ complaint: Complaint }>(
+      `/complaints/${input.complaintId}/resolve`,
+      { method: 'POST', body: JSON.stringify(input) }
+    );
+    return data.complaint;
+  }
+
+  async voteComplaint(complaintId: string, _user: Profile): Promise<Complaint> {
+    const data = await this.request<{ complaint: Complaint }>(
+      `/complaints/${complaintId}/vote`,
+      { method: 'POST' }
+    );
+    return data.complaint;
+  }
+
+  async verifyResolution(
+    complaintId: string,
+    result: 'fixed' | 'not_fixed',
+    _citizen: Profile
+  ): Promise<Complaint> {
+    const data = await this.request<{ complaint: Complaint }>(
+      `/complaints/${complaintId}/verify`,
+      { method: 'POST', body: JSON.stringify({ result }) }
+    );
+    return data.complaint;
+  }
+
+  async listNotifications(_userId: string): Promise<NotificationItem[]> {
+    const data = await this.request<{ notifications: NotificationItem[] }>('/notifications');
+    return data.notifications;
+  }
+
+  async markNotificationRead(notificationId: string, _userId: string): Promise<void> {
+    await this.request(`/notifications/${notificationId}/read`, { method: 'POST' });
+  }
+
+  async markAllNotificationsRead(_userId: string): Promise<void> {
+    await this.request('/notifications/read-all', { method: 'POST' });
+  }
+
+  async getAreaStats(): Promise<AreaStats[]> {
+    const data = await this.request<{ areas: AreaStats[] }>('/analytics/areas');
+    return data.areas;
+  }
+
+  async getCategoryStats(): Promise<CategoryStats[]> {
+    const data = await this.request<{ categories: CategoryStats[] }>('/analytics/categories');
+    return data.categories;
+  }
+
+  async getMonthlyStats(): Promise<MonthlyStats[]> {
+    const data = await this.request<{ monthly: MonthlyStats[] }>('/analytics/monthly');
+    return data.monthly;
+  }
+
+  async getStatusTallies(): Promise<Record<ComplaintStatus, number>> {
+    const data = await this.request<{ tallies: Record<ComplaintStatus, number> }>(
+      '/analytics/status-tallies'
+    );
+    return data.tallies;
+  }
+
+  async getRecurringProblems(): Promise<RecurringProblem[]> {
+    const data = await this.request<{ recurring: RecurringProblem[] }>('/analytics/recurring');
+    return data.recurring;
+  }
+
+  async saveDraft(userId: string, payload: ComplaintDraftPayload): Promise<ComplaintDraft> {
+    const draft: ComplaintDraft = {
+      local_uuid: crypto.randomUUID(),
+      user_id: userId,
+      payload,
+      sync_status: 'pending_sync',
+      created_at: new Date().toISOString(),
+    };
+    await offlineDb.drafts.add(draft);
+    return draft;
+  }
+
+  async listDrafts(userId: string): Promise<ComplaintDraft[]> {
+    return offlineDb.drafts.where('user_id').equals(userId).reverse().sortBy('created_at');
+  }
+
+  async deleteDraft(localUuid: string): Promise<void> {
+    await offlineDb.drafts.where('local_uuid').equals(localUuid).delete();
+  }
+
+  async syncPendingDrafts(user: Profile): Promise<{ synced: number; failed: number }> {
+    const pending = await offlineDb.drafts
+      .where('user_id')
+      .equals(user.id)
+      .filter((d) => d.sync_status === 'pending_sync')
+      .toArray();
+    let synced = 0;
+    let failed = 0;
+    for (const draft of pending) {
+      try {
+        const created = await this.submitComplaint(
+          { ...draft.payload, local_uuid: draft.local_uuid },
+          user
+        );
+        if (draft.id !== undefined) {
+          await offlineDb.drafts.update(draft.id, {
+            sync_status: 'synced',
+            synced_code: created.code,
+          });
+        }
+        synced++;
+      } catch (err) {
+        if (draft.id !== undefined) {
+          await offlineDb.drafts.update(draft.id, {
+            sync_status: 'failed',
+            error_message: (err as Error).message,
+          });
+        }
+        failed++;
+      }
+    }
+    return { synced, failed };
+  }
+}
+
 export const demoDataService = new DemoDataService();
-export const dataService: IDataService = isDemoMode
+export const dataService: IDataService = useRestApi
+  ? new ApiDataService()
+  : isDemoMode
   ? demoDataService
   : new SupabaseDataService();

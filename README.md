@@ -30,17 +30,26 @@ Swachtta is a full-stack, mobile-first civic cleanliness and infrastructure repo
 # 1. Install dependencies
 npm install
 
-# 2. Configure environment variables (optional for Demo Mode)
+# 2. Configure environment variables
 cp .env.example .env
 
-# 3. Run development server (runs in Demo Mode automatically if Supabase keys are absent)
-npm run dev
+# 3. Run Frontend + Standalone Node.js/Express/SQLite Backend together
+npm run dev:full
+
+# Or run only the Express + SQLite API server (port 4000)
+npm run server
 
 # 4. Run tests & production build
 npm run typecheck
 npm test
 npm run build
 ```
+
+### Backend Modes (`src/services/dataService.ts`)
+
+- **Standalone Node.js + Express + SQLite (`VITE_API_URL=/api`):** Real REST API in `/server` backed by `node:sqlite` (`server/data/swachtta.db`), JWT authentication, bcrypt passwords, SQL views, RBAC middleware, and hourly overdue escalation.
+- **Browser Demo Mode (`VITE_DEMO_MODE=true`):** Runs completely in the browser with IndexedDB when no API URL or Supabase credentials are configured.
+- **Supabase Mode (`VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`):** Connects to Supabase Auth, PostgreSQL, RLS, Storage, Realtime, and Edge Functions using the scripts in `/supabase`.
 
 ### Environment Variables
 

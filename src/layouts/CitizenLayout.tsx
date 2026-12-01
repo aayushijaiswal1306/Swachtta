@@ -75,7 +75,7 @@ export const CitizenLayout: React.FC = () => {
             >
               <Menu className="w-6 h-6" />
             </button>
-            <Link to="/" className="shrink-0">
+            <Link to="/" className="min-w-0">
               <LeafLogo accent="green" size="sm" subtitle="Citizen Portal" />
             </Link>
           </div>

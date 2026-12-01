@@ -51,12 +51,12 @@ export const FieldLayout: React.FC = () => {
           <div className="flex items-center gap-2.5 min-w-0">
             <LeafLogo accent="orange" size="sm" showText={false} />
             <div className="min-w-0">
-              <div className="font-bold text-base leading-tight truncate">
-                Swachtta Field Ops
+              <div className="font-bold text-sm sm:text-base leading-tight truncate">
+                Swachtta Field
               </div>
-              <div className="text-xs text-amber-100 flex items-center gap-1.5 truncate">
+              <div className="text-[11px] sm:text-xs text-amber-100 flex items-center gap-1 truncate">
                 <HardHat className="w-3.5 h-3.5 shrink-0" />
-                <span>Field Officer • My Tasks: {activeTasksCount}</span>
+                <span>Tasks: {activeTasksCount}</span>
               </div>
             </div>
           </div>

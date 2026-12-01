@@ -75,13 +75,14 @@ export const AnalyticsPage: React.FC = () => {
           <h2 className="text-base font-bold text-slate-900">Category-wise Complaints (Bar)</h2>
           <div className="w-full h-[280px]">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={categoryStats} margin={{ top: 8, right: 12, left: -16, bottom: 24 }}>
+              <BarChart data={categoryStats} margin={{ top: 8, right: 12, left: -12, bottom: 28 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                 <XAxis
                   dataKey="category"
                   tick={{ fontSize: 11 }}
+                  tickFormatter={(v: string) => v.split(' ')[0]}
                   interval={0}
-                  angle={-15}
+                  angle={-20}
                   textAnchor="end"
                 />
                 <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
@@ -103,9 +104,8 @@ export const AnalyticsPage: React.FC = () => {
                   dataKey="value"
                   nameKey="name"
                   cx="50%"
-                  cy="50%"
-                  outerRadius={85}
-                  label
+                  cy="44%"
+                  outerRadius={72}
                 >
                   {pieData.map((_, i) => (
                     <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />

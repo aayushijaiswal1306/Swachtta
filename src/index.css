@@ -1,0 +1,41 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    font-size: 16px;
+    overflow-x: hidden;
+    max-width: 100vw;
+    background-color: #f5f7f6;
+    color: #0f172a;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+}
+
+/* Ensure Leaflet maps stay responsive and never overflow mobile viewports */
+.leaflet-container {
+  width: 100% !important;
+  max-width: 100% !important;
+  z-index: 1;
+  font-family: inherit;
+}
+
+/* Minimum 44px touch targets for interactive controls on mobile */
+@layer components {
+  .btn-touch {
+    @apply min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .card-base {
+    @apply bg-white rounded-2xl border border-slate-200/80 shadow-sm;
+  }
+
+  .input-base {
+    @apply w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-[#13845B] focus:outline-none focus:ring-2 focus:ring-[#13845B]/20;
+  }
+}
